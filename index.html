@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TANK</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body, html {
+            width: 100%;
+            min-height: 100%;
+            background-color: #0b0c10;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+        }
+        #mainCabinet {
+            display: flex;
+            flex-direction: column;
+            background-color: #1f2833;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+            border: 1px solid #45f3ff;
+            align-items: center;
+            width: 100%;
+            max-width: 550px;
+            position: relative;
+        }
+        
+        /* THE ARTILLERY BATTLEFIELD GRID */
+        #battlefield {
+            width: 100%;
+            height: 280px;
+            background-color: #080a10;
+            border: 3px solid #111;
+            border-radius: 6px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        /* Procedural Landscape Blocks */
+        #groundTerrain {
+            position: absolute;
+            bottom: 0; left: 0; width: 100%;
+            height: 40px;
+            background-color: #1f3322;
+            border-top: 3px solid #33cc44;
+        }
+        #centerMountain {
+            position: absolute;
+            bottom: 38px; left: 40%; width: 20%;
+            height: 60px;
+            background-color: #2b2e3a;
+            border: 2px solid #565d70;
+            border-bottom: none;
+            border-radius: 8px 8px 0 0;
+        }
+
+        /* TANK SPRITES DESIGN VIA PURE CSS BRICKS */
+        .tank-unit {
+            position: absolute;
+            bottom: 40px;
+            width: 34px;
+            height: 20px;
+            z-index: 15;
+            transition: left 0.2s ease-out;
+        }
+        .tank-chassis {
+            width: 100%; height: 12px;
+            border-radius: 4px;
+            position: absolute; bottom: 0;
+            border: 1px solid #fff;
+        }
+        .tank-turret {
+            width: 16px; height: 10px;
+            border-radius: 50%;
+            position: absolute; top: 0; left: 9px;
+            border: 1px solid #fff;
+        }
+        .tank-barrel {
+            width: 16px; height: 3px;
+            background-color: #ffffff;
+            position: absolute; top: 4px;
+            transform-origin: left center;
+        }
+
+        /* Specific Team Skins Profiles */
+        #playerTank .tank-chassis, #playerTank .tank-turret { background-color: #66fcf1; }
+        #playerTank .tank-barrel { left: 18px; } /* Points right */
+        
+        #compTank .tank-chassis, #compTank .tank-turret { background-color: #ff3333; }
+        #compTank .tank-barrel { left: 0px; transform: scaleX(-1); } /* Points left */
+
+        /* Projectile Particle Tracer Element */
+        #artilleryShell {
+            position: absolute;
+            width: 8px; height: 8px;
+            background-color: #ffcc00;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #ffcc00;
+            z-index: 30;
+            display: none;
+        }
+
+        /* DASHBOARD STATUS CONTROLS HUD */
+        #hudDisplay {
+            width: 100%;
+            background-color: #0b0c10;
+            border: 1px solid #1f2833;
+            border-radius: 6px;
+            margin-top: 10px;
+            padding: 10px;
+            color: #66fcf1;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .hud-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+        #turnStatus {
+            font-size: 13px; font-weight: bold; text-align: center;
+            padding: 6px; border-radius: 4px; margin-bottom: 8px; color: #000;
+        }
+
+        /* TACTICAL INPUT BUTTONS DECK GRID */
+        #controlPanel {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            width: 100%;
+            margin-top: 12px;
+        }
+        .btn-group { display: flex; gap: 5px; width: 100%; }
+        .action-btn {
+            flex: 1;
+            background-color: #1e293b;
+            border: 1px solid #45f3ff;
+            color: white;
+            font-weight: bold;
+            padding: 12px;
+            font-size: 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: center;
+            text-transform: uppercase;
+        }
+        .action-btn:active {
+            background-color: #66fcf1; color: black; box-shadow: 0 0 10px #66fcf1;
+        }
+        .fire-btn {
+            background-color: #ffaa00 !important;
+            border-color: #ffa000 !important;
+            color: black !important;
+            font-size: 15px !important;
+        }
+        .fire-btn:active { background-color: #ff3333 !important; color: white !important; }
+
+        /* Power Slider Styling adjustments */
+        .slider-box {
+            grid-column: span 2;
+            display: flex;
+            align-items: center;
+            background-color: #0b0c10;
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid #1f2833;
+            color: #fff;
+            font-family: monospace;
+            font-size: 11px;
+            gap: 10px;
+        }
+        .slider-box input { flex-grow: 1; accent-color: #45f3ff; }
+
+        /* Welcome Setup Overlay Screen */
+        #menuOverlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(11, 12, 16, 0.98);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            border-radius: 6px;
+            padding: 20px;
+            text-align: center;
+        }
+        select, button {
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 4px;
+            border: 1px solid #45f3ff;
+            background-color: #1f2833;
+            color: white;
+            cursor: pointer;
+            margin-top: 15px;
+            width: 80%;
+            text-transform: uppercase;
+        }
+        button:hover { background-color: #66fcf1; color: black; }
+    </style>
+</head>
+<body>
+
+    <div id="mainCabinet">
+        <div id="battlefield">
+            <div id="groundTerrain"></div>
+            <div id="centerMountain"></div>
+            
+            <div id="playerTank" class="tank-unit">
+                <div class="tank-turret"></div>
+                <div class="tank-barrel" id="playerBarrel"></div>
+                <div class="tank-chassis"></div>
+            </div>
+
+            <div id="compTank" class="tank-unit">
+                <div class="tank-turret"></div>
+                <div class="tank-barrel" id="compBarrel"></div>
+                <div class="tank-chassis"></div>
+            </div>
+
+            <div id="artilleryShell"></div>
+
+            <div id="menuOverlay">
+                <h1 style="color: #66fcf1; font-size: 28px; margin-bottom: 5px;">TANK FIGHT</h1>
+                <p style="font-size: 11px; color: #a2a8b3; text-transform: uppercase; letter-spacing: 0.5px;">Turn-Based Artillery Strategy</p>
+                <div class="setup-row" style="margin-top:15px; width:80%;">
+                    <select id="diffSelect">
+                        <option value="easy">EASY CPU (POOR BALLISTIC AIM)</option>
+                        <option value="medium" selected>MEDIUM CPU (STANDARD CALIBRATION)</option>
+                        <option value="hard">HARD CPU (PRECISE INTEL RADAR)</option>
+                    </select>
+                </div>
+                <button id="startBtn">INITIALIZE DECK</button>
+            </div>
+        </div>
+
+        <div id="hudDisplay">
+            <div id="turnStatus" style="background-color: #66fcf1;">YOUR TURN // DECIDE MANEUVERS</div>
+            <div class="hud-row">
+                <span>YOUR HP: <span id="playerHpTxt" style="color:#66fcf1; font-weight:bold;">100</span></span>
+                <span>AI HP: <span id="compHpTxt" style="color:#ff3333; font-weight:bold;">100</span></span>
+            </div>
+            <div class="hud-row" style="font-size:11px; border-top:1px dashed #1f2833; margin-top:4px; padding-top:4px;">
+                <span>TURRET ANGLE: <span id="angleTxt" style="color:#fff;">30°</span></span>
+                <span>FUEL CAPACITY: <span id="fuelTxt" style="color:#ffcc00;">100%</span></span>
+            </div>
+        </div>
+
+        <div id="controlPanel">
+            <div class="btn-group">
+                <div class="action-btn" id="moveLeftBtn">◀ Move</div>
+                <div class="action-btn" id="moveRightBtn">Move ▶</div>
+            </div>
+            <div class="btn-group">
+                <div class="action-btn" id="angleDownBtn">Angle ▼</div>
+                <div class="action-btn" id="angleUpBtn">Angle ▲</div>
+            </div>
+            <div class="slider-box">
+                <span>MISSILE POWER:</span>
+                <input type="range" id="powerSlider" min="20" max="95" value="55">
+                <span id="powerValueTxt" style="color:#45f3ff; font-weight:bold;">55%</span>
+            </div>
+            <div class="action-btn fire-btn" id="fireBtn" style="grid-column: span 2;">LAUNCH FIRE STRIKE 💥</div>
+        </div>
+    </div>
+
+    <script>
+        const shell = document.getElementById('artilleryShell');
+        const pTank = document.getElementById('playerTank');
+        const cTank = document.getElementById('compTank');
+        const pBarrel = document.getElementById('playerBarrel');
+        const cBarrel = document.getElementById('compBarrel');
+        
+        const pValuesHp = document.getElementById('playerHpTxt');
+        const cValuesHp = document.getElementById('compHpTxt');
+        const angleTxt = document.getElementById('angleTxt');
+        const fuelTxt = document.getElementById('fuelTxt');
+        const statusBox = document.getElementById('turnStatus');
+        const powerSlider = document.getElementById('powerSlider');
+        const powerValueTxt = document.getElementById('powerValueTxt');
+        const menuOverlay = document.getElementById('menuOverlay');
+
+        // Game State Variables 
+        let turn = 'white'; // white = player, black = computer AI brain
+        let gameState = 'SETUP';
+        let aiDifficulty = 'medium';
+
+        // Tank positional tracking markers (Horizontal percentages values pixels)
+        let playerXPercent = 12;
+        let compXPercent = 78;
+
+        let playerHp = 100;
+        let compHp = 100;
+        let playerFuel = 100;
+        let playerAimAngle = 30; // Turret elevation inclination degrees map
+
+        function syncHUDReadouts() {
+            pValuesHp.innerText = Math.floor(playerHp);
+            cValuesHp.innerText = Math.floor(compHp);
+            angleTxt.innerText = `${playerAimAngle}°`;
+            fuelTxt.innerText = `${playerFuel}%`;
+
+            pTank.style.left = `${playerXPercent}%`;
+            cTank.style.left = `${compXPercent}%`;
+            
+            // Render active turret canvas matrix transformations rules rotation properties
+            pBarrel.style.transform = `rotate(${-playerAimAngle}deg)`;
+            
+            if (gameState === 'PLAYING') {
+                if (turn === 'white') {
+                    statusBox.style.backgroundColor = '#66fcf1'; statusBox.style.color = '#000';
+                    statusBox.innerText = "YOUR TURN // AIM, REPOSITION & SHOOT";
+                } else {
+                    statusBox.style.backgroundColor = '#ff3333'; statusBox.style.color = '#fff';
+                    statusBox.innerText = "AI BRAIN TURRET RADAR LOCK IN PROGRESS...";
+                }
+            }
+        }
+
+        powerSlider.addEventListener('input', () => {
+            powerValueTxt.innerText = `${powerSlider.value}%`;
+        });
+
+        // TURN-BASED REPOSITION MOVEMENT BINDINGS
+        document.getElementById('moveLeftBtn').addEventListener('click', () => attemptManeuverShift(-2));
+        document.getElementById('moveRightBtn').addEventListener('click', () => attemptManeuverShift(2));
+
+        function attemptManeuverShift(stepOffset) {
+            if (gameState !== 'PLAYING' || turn !== 'white') return;
+            if (playerFuel <= 0) return;
+
+            let simulatedNextX = playerXPercent + stepOffset;
+            
+            // Constrain positions checks: cannot pass through middle mountain obstacle boundaries cells
+            if (simulatedNextX >= 2 && simulatedNextX <= 36) {
+                playerXPercent = simulatedNextX;
+                playerFuel = Math.max(0, playerFuel - 8); // Drain fuel consumption levels
+                syncHUDReadouts();
+            }
+        }
+
+        // AIMING ROTATIONS DECK COMMANDS BINDINGS
+        document.getElementById('angleUpBtn').addEventListener('click', () => calibrateAimTurret(3));
+        document.getElementById('angleDownBtn').addEventListener('click', () => calibrateAimTurret(-3));
+
+        function calibrateAimTurret(degreesOffset) {
+            if (gameState !== 'PLAYING' || turn !== 'white') return;
+            playerAimAngle = Math.max(0, Math.min(85, playerAimAngle + degreesOffset));
+            syncHUDReadouts();
+        }
+
+        // BALLISTIC SIMULATION TRAJECTORY ENGINE
+        document.getElementById('fireBtn').addEventListener('click', () => {
+            if (gameState !== 'PLAYING' || turn !== 'white') return;
+            executeArtilleryFireStrike(playerXPercent, playerAimAngle, parseFloat(powerSlider.value), 1);
+        });
+
+        function executeArtilleryFireStrike(startPositionXPercent, launchAngleDegrees, launchVelocityForce, directionScaler) {
+            gameState = 'PROCESSING_BALLISTICS'; // Freeze user action choices loops inputs panels
+            
+            // Initialize startup mathematical vectors components calculations properties
+            const fieldWidthPixels = document.getElementById('battlefield').clientWidth;
+            
+            let currentPixelPositionX = (startPositionXPercent / 100) * fieldWidthPixels;
+            let currentPixelPositionY = 220; // Aligned directly on top of level grass line structures
+
+            let angleRadians = (launchAngleDegrees * Math.PI) / 180;
+            
+            // Velocity profile adjustments
+            let initialVelocityForceRatio = launchVelocityForce * 0.14;
+            let velocityComponentX = Math.cos(angleRadians) * initialVelocityForceRatio * directionScaler;
+            let velocityComponentY = -Math.sin(angleRadians) * initialVelocityForceRatio; // Negative moves up screen layers
+
+            let gravitationalConstantAcceleration = 0.18; // Pull rate curves pixels modifier shifts
+
+            shell.style.display = 'block';
+            shell.style.left = `${currentPixelPositionX}px`;
+            shell.style.top = `${currentPixelPositionY}px`;
+
+            let loopIntervalTicker = setInterval(() => {
+                // Apply kinematics coordinate adjustments steps updates variables loops tracking
+                currentPixelPositionX += velocityComponentX;
+                velocityComponentY += gravitationalConstantAcceleration; // Gravity curves velocity downward
+                currentPixelPositionY += velocityComponentY;
+
+                shell.style.left = `${currentPixelPositionX}px`;
+                shell.style.top = `${currentPixelPositionY}px`;
+
+                // Calculate ongoing target distance intersections checks values shapes
+                let convertedCurrentXPercent = (currentPixelPositionX / fieldWidthPixels) * 100;
+
+                // Center Mountain Collision intersection verification matrix check block
+                let hitsMountainObstacle = (convertedCurrentXPercent >= 40 && convertedCurrentXPercent <= 60 && currentPixelPositionY >= 180);
+                let hitsFloorBoundary = (currentPixelPositionY >= 236 || convertedCurrentXPercent < 0 || convertedCurrentXPercent > 100);
+
+                if (hitsMountainObstacle || hitsFloorBoundary) {
+                    clearInterval(loopIntervalTicker);
+                    shell.style.display = 'none';
+                    
+                    // Evaluate splash radius impact zone percentages bounds checks tracking models
+                    evaluateExplosionImpactRadiusMatrix(convertedCurrentXPercent);
+                }
+            }, 20);
+        }
+
+        function evaluateExplosionImpactRadiusMatrix(explosionImpactXPercent) {
+            let targetVictimPositionXPercent = (turn === 'white') ? compXPercent : playerXPercent;
+            let separationDistanceDelta = Math.abs(explosionImpactXPercent - (targetVictimPositionXPercent + 3));
+
+            // Splash damage range checking metrics conditions loop values updates parameters properties
+            if (separationDistanceDelta <= 8) {
+                let damageInflictedChunk = Math.max(10, (1.0 - (separationDistanceDelta / 8)) * 45);
+                
+                if (turn === 'white') {
+                    compHp = Math.max(0, compHp - damageInflictedChunk);
+                } else {
+                    playerHp = Math.max(0, playerHp - damageInflictedChunk);
+                }
+            }
+
+            // Verify match termination conditions tracking logs profiles metrics loops
+            if (playerHp <= 0 || compHp <= 0) {
+                triggerEndMatchVictoryConclusion();
+                return;
+            }
+
+            // Toggle Turn State Engine sequences handles allocation matrices
+            if (turn === 'white') {
+                turn = 'black';
+                gameState = 'PLAYING';
+                syncHUDReadouts();
+                setTimeout(executeAIComputerBrainMove, 1200); // Trigger computer turn loop after a delay
+            } else {
+                turn = 'white';
+                gameState = 'PLAYING';
+                playerFuel = Math.min(100, playerFuel + 25); // Replenish partial maneuver fuel cells on turn pass refresh
+                syncHUDReadouts();
+            }
+        }
+
+        // COMPUTER ARTILLERY RADAR LOCK AI BRAIN
+        function executeAIComputerBrainMove() {
+            if (gameState !== 'PLAYING') return;
+
+            // Compute theoretical perfect projection vector metrics distances properties tag maps fields
+            let targetRangeDeltaDistanceXPercent = compXPercent - playerXPercent;
+            
+            let chosenComputerLaunchAngle = 35 + (Math.random() * 20); // Pick dynamic high angle curve arc path
+            let computedOptimalPowerBypassForce = targetRangeDeltaDistanceXPercent * 0.95; // Math calibration step logic
+
+            // Apply randomized difficulty aim spreads errors coefficients multipliers
+            if (aiDifficulty === 'easy') {
+                computedOptimalPowerBypassForce += (Math.random() - 0.5) * 35; // Significant miss margin
+                chosenComputerLaunchAngle += (Math.random() - 0.5) * 15;
+            } else if (aiDifficulty === 'medium') {
+                computedOptimalPowerBypassForce += (Math.random() - 0.5) * 12; // Moderate threat bracket precision
+            } else if (aiDifficulty === 'hard') {
+                computedOptimalPowerBypassForce += (Math.random() - 0.5) * 2.5; // Deadly precision
+            }
+
+            // Lock boundaries safe parameters sliders configurations
+            computedOptimalPowerBypassForce = Math.max(25, Math.min(95, computedOptimalPowerBypassForce));
+
+            // Animate target AI barrel rotation direction view markers matrix fields properties updates
+            cBarrel.style.transform = `scaleX(-1) rotate(${-chosenComputerLaunchAngle}deg)`;
+
+            setTimeout(() => {
+                executeArtilleryFireStrike(compXPercent, chosenComputerLaunchAngle, computedOptimalPowerBypassForce, -1); // -1 Fires Westward
+            }, 800);
+        }
+
+        function triggerEndMatchVictoryConclusion() {
+            gameState = 'ENDED';
+            const winnerBannerLabel = (playerHp > 0) ? 'YOU PURGED THE TARGET SQUAD!' : 'AI NEURAL RIG DEFEATED YOU';
+            const bannerThemeColorHex = (playerHp > 0) ? '#66fcf1' : '#ff3333';
+
+            const matchOverlay = document.createElement('div');
+            matchOverlay.id = 'menuOverlay';
+            matchOverlay.innerHTML = `
+                <h1 style="color:${bannerThemeColorHex}; font-size:24px; margin-bottom:10px;">TACTICAL FEED RECORD</h1>
+                <p style="font-size:14px; color:#fff; font-weight:bold; margin-bottom:5px;">${winnerBannerLabel}</p>
+                <p style="font-size:12px; color:#a2a8b3; margin-bottom:20px;">SURVIVAL VITALS: Player HP ${Math.floor(playerHp)} // Computer HP ${Math.floor(compHp)}</p>
+                <button onclick="location.reload()">REBOOT RIG ENGINE</button>
+            `;
+            document.getElementById('battlefield').appendChild(matchOverlay);
+        }
+
+        // INITIALIZE CONFIGURATIONS PANEL LISTENERS
+        document.getElementById('startBtn').addEventListener('click', (e) => {
+            e.preventDefault();
+            aiDifficulty = document.getElementById('diffSelect').value;
+            
+            menuOverlay.remove();
+            
+            gameState = 'PLAYING';
+            turn = 'white';
+            playerHp = 100;
+            compHp = 100;
+            playerFuel = 100;
+            playerAimAngle = 35;
+
+            // Randomize starting layout anchors slightly on every match load refresh
+            playerXPercent = 6 + Math.floor(Math.random() * 12);
+            compXPercent = 74 + Math.floor(Math.random() * 12);
+
+            syncHUDReadouts();
+        });
+    </script>
+</body>
+</html>
